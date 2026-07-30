@@ -1,22 +1,20 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
-
 ## Repository Overview
 
-**BasketTube** — an aegean.ai tech demonstrator for AI-powered basketball game analysis. It combines computer vision, speech-to-text, and vision-language models to analyze basketball games through two complementary approaches:
+**BasketTube**, an aegean.ai tech demonstrator for AI-powered basketball game analysis. It combines computer vision, speech-to-text, and vision-language models to analyze basketball games through two complementary approaches:
 
-1. **Commentary Analysis** — extract player performance insights from game audio via STT + NLP
-2. **Video Verification** — detect, track, and identify players directly from footage via CV models
+1. **Commentary Analysis**, extract player performance insights from game audio via STT + NLP
+2. **Video Verification**, detect, track, and identify players directly from footage via CV models
 
 ### Key Capabilities
 
-- **Player Detection & Tracking** — RF-DETR object detection, SAM2 segmentation, ByteTrack tracking
-- **Player Identification** — jersey number OCR, team classification via color clustering
-- **Play Chunking** — automatic segmentation into offensive/defensive plays (pick-and-roll, iso, zone, etc.)
-- **Action Recognition** — shooting, passing, dribbling, rebounding, defending, assisting
-- **Court Mapping** — keypoint detection + homography for bird's-eye spatial visualization
-- **Commentary Analysis** — STT transcription + VLM-powered natural language querying
+- **Player Detection & Tracking**: RF-DETR object detection, SAM2 segmentation, ByteTrack tracking
+- **Player Identification**: jersey number OCR, team classification via color clustering
+- **Play Chunking**: automatic segmentation into offensive/defensive plays (pick-and-roll, iso, zone, etc.)
+- **Action Recognition**: shooting, passing, dribbling, rebounding, defending, assisting
+- **Court Mapping**: keypoint detection + homography for bird's-eye spatial visualization
+- **Commentary Analysis**: STT transcription + VLM-powered natural language querying
 
 ```text
 basket-tube/
@@ -52,9 +50,11 @@ basket-tube/
 
 ## Running the App
 
-**Always use Docker Compose — never run notebooks on bare metal.**
+**Always use Docker Compose, never run notebooks on bare metal.**
 
-This host has an NVIDIA GPU; always use the `nvidia` profile:
+Check for a GPU with `nvidia-smi` rather than assuming one. With a GPU, use the `nvidia`
+profile. Without one, the `cpu` profile starts only the API and frontend, and the GPU
+stages will fail:
 
 ```bash
 # Set API keys first
@@ -103,13 +103,13 @@ detect ─┬→ track → ocr
 
 ### Key dependencies
 
-- **PyTorch 2.7 + CUDA 12.8** — base Docker image provides GPU compute
-- **Roboflow `inference-gpu`** — player detection, keypoint models, OCR via Roboflow
-- **`supervision`** — annotation, tracking, and video utilities
-- **`sports`** (roboflow, `feat/basketball` branch) — court configuration, team classification, view transforms
-- **`logfire`** — observability (traces pipeline.run, gpu.{stage}, whisper.transcribe)
-- **`httpx`** — async HTTP for Whisper and GPU service calls
-- **Next.js 16 + shadcn/ui** — SSE-driven frontend with per-stage settings sidebar
+- **PyTorch 2.7 + CUDA 12.8**: base Docker image provides GPU compute
+- **Roboflow `inference-gpu`**: player detection, keypoint models, OCR via Roboflow
+- **`supervision`**: annotation, tracking, and video utilities
+- **`sports`** (roboflow, `feat/basketball` branch): court configuration, team classification, view transforms
+- **`logfire`**: observability (traces pipeline.run, gpu.{stage}, whisper.transcribe)
+- **`httpx`**: async HTTP for Whisper and GPU service calls
+- **Next.js 16 + shadcn/ui**: SSE-driven frontend with per-stage settings sidebar
 
 ### Logfire Observability
 
@@ -134,10 +134,10 @@ claude "$(uvx logfire@latest --region us prompt --project pantelis/basket-tube f
 
 ### Design decisions
 
-- **Async everywhere** — `asyncio.to_thread()` for yt_dlp, `httpx.AsyncClient` for Whisper, async httpx for GPU calls. No blocking on the FastAPI event loop.
-- **SSE for progress** — Server-Sent Events with broadcast EventBus (append-only log + per-subscriber cursors). No WebSocket needed for one-directional server→client flow.
-- **Config-key caching** — each parameter combination produces a unique `c-{hash}` directory. Changing confidence or swapping models never returns stale results.
-- **Staleness detection** — backend computes expected config keys from current settings and compares against cached artifacts. Frontend shows "Outdated" badge.
-- **Non-root containers** — Both API and GPU containers run as `appuser` (UID/GID from host) to avoid permission issues with mounted volumes.
-- **Per-stage settings** — each pipeline stage has its own settings panel with model configuration, following the Foreign Whispers sidebar pattern.
-- `pyproject.toml` manages all Python deps via `uv`; the `sports` package is sourced from a git branch.
+- **Async everywhere**: `asyncio.to_thread()` for yt_dlp, `httpx.AsyncClient` for Whisper, async httpx for GPU calls. No blocking on the FastAPI event loop.
+- **SSE for progress**: Server-Sent Events with broadcast EventBus (append-only log + per-subscriber cursors). No WebSocket needed for one-directional server→client flow.
+- **Config-key caching**: each parameter combination produces a unique `c-{hash}` directory. Changing confidence or swapping models never returns stale results.
+- **Staleness detection**: backend computes expected config keys from current settings and compares against cached artifacts. Frontend shows "Outdated" badge.
+- **Non-root containers**: Both API and GPU containers run as `appuser` (UID/GID from host) to avoid permission issues with mounted volumes.
+- **Per-stage settings**: each pipeline stage has its own settings panel with model configuration, following the Foreign Whispers sidebar pattern.
+- **Dependencies are split by plane.** GPU inference deps (`sports` from the roboflow `feat/basketball` branch, `sam2`, `decord`, `inference-gpu`) are installed in `Dockerfile.gpu`, not in `pyproject.toml`. Add GPU deps there and rebuild the inference image. `pyproject.toml` covers the CPU API only, and its `name` field and dependency list are still inherited verbatim from foreign-whispers, so do not treat them as authoritative for this project.
